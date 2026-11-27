@@ -68,12 +68,19 @@ def test_cnpj_field_formats_and_validates(tmp_path):
 def test_selection_buttons_and_count(tmp_path):
     app = make_app(tmp_path)
     try:
-        assert len(app.rows) == 9 and app.selected_ids() == []
+        assert len(app.rows) == 11 and app.selected_ids() == []
         app._select_all(True)
-        assert len(app.selected_ids()) == 9 and "9 de 9" in app.selected_label.cget("text")
+        assert len(app.selected_ids()) == 11 and "11 de 11" in app.selected_label.cget("text")
         app.rows["cgu"].set_selected(False)
         app._update_selected_count()
-        assert "8 de 9" in app.selected_label.cget("text")
+        assert "10 de 11" in app.selected_label.cget("text")
+        app._select_principais()
+        assert len(app.selected_ids()) == 9 and "9 de 11" in app.selected_label.cget("text")
+        assert not app.rows["cnd_vila_velha"].is_selected()
+        assert not app.rows["sefaz_es"].is_selected()
+        app._toggle_optionals()
+        assert app.rows["cnd_vila_velha"].is_selected()
+        assert app.rows["sefaz_es"].is_selected()
         app._select_all(False)
         assert app.selected_ids() == []
     finally:
@@ -94,7 +101,7 @@ def test_full_run_with_simulated_failure(tmp_path):
                                                                     "● Pendente de ação manual", "● Concluído")
         total = sum(int(app.counter_cards[k].value.cget("text")) for k in
                     ("emitidas", "consultas", "nao_emitidas", "erros", "canceladas", "pendentes"))
-        assert total == 9  # a falha de uma certidão não impediu as demais
+        assert total == 11  # a falha de uma certidão não impediu as demais
         assert app.log_panel.event_count > 20
         assert app.docs_panel.count >= 1
         assert str(app.btn_start.cget("state")) == "normal"

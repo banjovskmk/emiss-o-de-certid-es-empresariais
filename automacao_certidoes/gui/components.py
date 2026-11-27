@@ -49,10 +49,25 @@ class ServiceRow(ctk.CTkFrame):
         self.grid_columnconfigure(1, weight=1)
         self.check = ctk.CTkCheckBox(self, text="", variable=self.var, width=24, command=on_toggle)
         self.check.grid(row=0, column=0, rowspan=3, padx=(10, 2), pady=8)
-        self.name = ctk.CTkLabel(self, text=service.nome, anchor="w", font=ctk.CTkFont(size=13, weight="bold"))
-        self.name.grid(row=0, column=1, sticky="ew", pady=(6, 0))
+
+        title_frame = ctk.CTkFrame(self, fg_color="transparent")
+        title_frame.grid(row=0, column=1, sticky="ew", pady=(6, 0))
+        title_frame.bind("<Button-1>", lambda _e: self._toggle())
+
+        self.name = ctk.CTkLabel(title_frame, text=service.nome, anchor="w", font=ctk.CTkFont(size=13, weight="bold"))
+        self.name.pack(side="left")
         self.name.bind("<Button-1>", lambda _e: self._toggle())
-        self.meta = ctk.CTkLabel(self, text=f"{service.orgao} • {service.tipo.value}", anchor="w",
+
+        if getattr(service, "opcional", False):
+            self.badge = ctk.CTkLabel(title_frame, text="OPCIONAL", font=ctk.CTkFont(size=9, weight="bold"),
+                                      text_color="#93c5fd", fg_color="#1e3a8a", corner_radius=4)
+            self.badge.pack(side="left", padx=8)
+            self.badge.bind("<Button-1>", lambda _e: self._toggle())
+
+        meta_text = f"{service.orgao} • {service.tipo.value}"
+        if getattr(service, "opcional", False):
+            meta_text += " • Opcional"
+        self.meta = ctk.CTkLabel(self, text=meta_text, anchor="w",
                                  text_color=MUTED, font=ctk.CTkFont(size=11))
         self.meta.grid(row=1, column=1, sticky="ew")
         self.detail = ctk.CTkLabel(self, text="", anchor="w", text_color=MUTED, font=ctk.CTkFont(size=11),

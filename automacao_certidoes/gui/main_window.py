@@ -95,18 +95,63 @@ class MainWindow(ctk.CTk):
         self.selected_label.grid(row=0, column=1, sticky="e")
         bar = ctk.CTkFrame(sbox, fg_color="transparent")
         bar.grid(row=1, column=0, sticky="ew", padx=12)
-        self.btn_all = ctk.CTkButton(bar, text="Selecionar todas", width=130, command=lambda: self._select_all(True))
+        self.btn_all = ctk.CTkButton(bar, text="Selecionar todas", width=120, command=lambda: self._select_all(True))
         self.btn_all.pack(side="left")
-        self.btn_none = ctk.CTkButton(bar, text="Desmarcar todas", width=130, fg_color="#334155", hover_color="#475569",
+        self.btn_main = ctk.CTkButton(bar, text="Apenas principais", width=135, fg_color="#1e293b", hover_color="#334155",
+                                      command=self._select_principais)
+        self.btn_main.pack(side="left", padx=6)
+        self.btn_none = ctk.CTkButton(bar, text="Desmarcar todas", width=120, fg_color="#334155", hover_color="#475569",
                                       command=lambda: self._select_all(False))
-        self.btn_none.pack(side="left", padx=6)
+        self.btn_none.pack(side="left")
         scroll = ctk.CTkScrollableFrame(sbox, fg_color="transparent", width=560)
         scroll.grid(row=2, column=0, sticky="nsew", padx=6, pady=6)
         scroll.grid_columnconfigure(0, weight=1)
-        for i, s in enumerate(self.services):
+
+        principais = [s for s in self.services if not getattr(s, "opcional", False)]
+        opcionais = [s for s in self.services if getattr(s, "opcional", False)]
+
+        curr_row = 0
+        if opcionais:
+            hdr_principais = ctk.CTkFrame(scroll, fg_color="transparent")
+            hdr_principais.grid(row=curr_row, column=0, sticky="ew", padx=4, pady=(2, 4))
+            ctk.CTkLabel(hdr_principais, text="📋 Certidões e Consultas Principais", font=ctk.CTkFont(size=13, weight="bold"),
+                         text_color="#93c5fd").pack(side="left")
+            ctk.CTkLabel(hdr_principais, text=f"({len(principais)} itens)", font=ctk.CTkFont(size=11),
+                         text_color=MUTED).pack(side="left", padx=6)
+            curr_row += 1
+
+        for s in principais:
             row = ServiceRow(scroll, s, self._update_selected_count)
-            row.grid(row=i, column=0, sticky="ew", pady=3, padx=4)
+            row.grid(row=curr_row, column=0, sticky="ew", pady=3, padx=4)
             self.rows[s.id] = row
+            curr_row += 1
+
+        if opcionais:
+            opt_container = ctk.CTkFrame(scroll, fg_color="#141c2b", corner_radius=10, border_width=1, border_color="#2563eb")
+            opt_container.grid(row=curr_row, column=0, sticky="ew", pady=(14, 6), padx=4)
+            opt_container.grid_columnconfigure(0, weight=1)
+
+            opt_head = ctk.CTkFrame(opt_container, fg_color="transparent")
+            opt_head.pack(fill="x", padx=12, pady=(10, 4))
+
+            title_box = ctk.CTkFrame(opt_head, fg_color="transparent")
+            title_box.pack(side="left", fill="y")
+            ctk.CTkLabel(title_box, text="⚡ Certidões Opcionais", font=ctk.CTkFont(size=13, weight="bold"),
+                         text_color="#60a5fa").pack(anchor="w")
+            ctk.CTkLabel(title_box, text="Vila Velha ES & Espírito Santo Estadual", font=ctk.CTkFont(size=11),
+                         text_color=MUTED).pack(anchor="w")
+
+            btn_box = ctk.CTkFrame(opt_head, fg_color="transparent")
+            btn_box.pack(side="right")
+            self.btn_toggle_opt = ctk.CTkButton(btn_box, text="Marcar opcionais", width=125, height=26,
+                                                font=ctk.CTkFont(size=11), fg_color="#1e293b", hover_color="#2563eb",
+                                                command=self._toggle_optionals)
+            self.btn_toggle_opt.pack(side="right")
+
+            for s in opcionais:
+                row = ServiceRow(opt_container, s, self._update_selected_count)
+                row.pack(fill="x", padx=8, pady=3)
+                self.rows[s.id] = row
         act = ctk.CTkFrame(sbox, fg_color="transparent")
         act.grid(row=3, column=0, sticky="ew", padx=12, pady=(0, 12))
         act.grid_columnconfigure(0, weight=1)
@@ -180,9 +225,27 @@ class MainWindow(ctk.CTk):
             r.set_selected(value)
         self._update_selected_count()
 
+    def _select_principais(self) -> None:
+        for r in self.rows.values():
+            r.set_selected(not getattr(r.service, "opcional", False))
+        self._update_selected_count()
+
+    def _toggle_optionals(self) -> None:
+        opt_rows = [r for r in self.rows.values() if getattr(r.service, "opcional", False)]
+        any_unselected = any(not r.is_selected() for r in opt_rows)
+        for r in opt_rows:
+            r.set_selected(any_unselected)
+        if hasattr(self, "btn_toggle_opt"):
+            self.btn_toggle_opt.configure(text="Desmarcar opcionais" if any_unselected else "Marcar opcionais")
+        self._update_selected_count()
+
     def _update_selected_count(self) -> None:
         n = len(self.selected_ids())
         self.selected_label.configure(text=f"{n} de {len(self.rows)} selecionados")
+        if hasattr(self, "btn_toggle_opt"):
+            opt_rows = [r for r in self.rows.values() if getattr(r.service, "opcional", False)]
+            all_opt_sel = bool(opt_rows and all(r.is_selected() for r in opt_rows))
+            self.btn_toggle_opt.configure(text="Desmarcar opcionais" if all_opt_sel else "Marcar opcionais")
         self.counter_cards["total"].set(n) if not self.orch.is_running else None
 
     def _reset_rows(self) -> None:
@@ -217,7 +280,12 @@ class MainWindow(ctk.CTk):
                                     "Cancelamento solicitado: nenhuma nova operação será iniciada.", None))
 
     def _set_running(self, running: bool) -> None:
-        for w in (self.btn_start, self.btn_all, self.btn_none, self.btn_clear_cnpj):
+        buttons = [self.btn_start, self.btn_all, self.btn_none, self.btn_clear_cnpj]
+        if hasattr(self, "btn_main"):
+            buttons.append(self.btn_main)
+        if hasattr(self, "btn_toggle_opt"):
+            buttons.append(self.btn_toggle_opt)
+        for w in buttons:
             w.configure(state="disabled" if running else "normal")
         self.cnpj_entry.configure(state="disabled" if running else "normal")
         for r in self.rows.values():

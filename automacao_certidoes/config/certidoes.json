@@ -27,6 +27,12 @@
      "escopo": "Certidão de inidôneos (escopo restrito)", "observacoes": ""},
     {"id": "tjba_primeiro_grau", "nome": "TJBA — Certidão de 1º Grau", "nome_curto": "TJBA 1º Grau", "orgao": "Tribunal de Justiça da Bahia", "tipo": "certidao",
      "url": "https://portalcertidoes.tjba.jus.br/#/primeirograu", "modo": "implementada",
-     "escopo": "Certidões judiciais de 1º grau para pessoas jurídicas", "observacoes": "CNPJ isolado pode não bastar."}
+     "escopo": "Certidões judiciais de 1º grau para pessoas jurídicas", "observacoes": "CNPJ isolado pode não bastar."},
+    {"id": "cnd_vila_velha", "nome": "Certidão Municipal de Vila Velha ES", "nome_curto": "Vila Velha ES", "orgao": "Prefeitura Municipal de Vila Velha", "tipo": "certidao",
+     "url": "https://tributacao.vilavelha.es.gov.br/tbw/loginWeb.jsp?execobj=ServicosWebSite&tab=tabCertNegCont", "modo": "implementada",
+     "escopo": "Certidão Negativa de Débitos Municipais de Vila Velha / ES", "observacoes": "Certidão municipal de tributos.", "opcional": true},
+    {"id": "sefaz_es", "nome": "Certidão Estadual do Espírito Santo", "nome_curto": "SEFAZ-ES", "orgao": "SEFAZ Espírito Santo", "tipo": "certidao",
+     "url": "https://sefaz.es.gov.br/emissao-de-certidoes", "modo": "implementada",
+     "escopo": "Certidão Negativa de Débitos da Fazenda Estadual (SEFAZ-ES)", "observacoes": "Certidão estadual de débitos fiscais.", "opcional": true}
   ]
 }

@@ -21,6 +21,8 @@ com log em tempo real, contadores, documentos por CNPJ/execução e histórico e
 | `caixa_fgts` | Caixa Econômica Federal | Certificado de Regularidade do FGTS (CRF) | Certidão | [Acessar Portal](https://consulta-crf.caixa.gov.br/consultacrf/pages/consultaEmpregador.jsf) |
 | `tcu_inidoneos` | Tribunal de Contas da União | Certidão de Inidôneos | Certidão | [Acessar Portal](https://certidoes.apps.tcu.gov.br/emitir-certidao-inidoneos) |
 | `tjba_primeiro_grau` | Tribunal de Justiça da Bahia | Certidões Judiciais de 1º Grau | Certidão | [Acessar Portal](https://portalcertidoes.tjba.jus.br/#/primeirograu) |
+| `cnd_vila_velha` | Prefeitura de Vila Velha | Certidão Municipal de Vila Velha ES (Opcional) | Certidão | [Acessar Portal](https://tributacao.vilavelha.es.gov.br/tbw/loginWeb.jsp?execobj=ServicosWebSite&tab=tabCertNegCont) |
+| `sefaz_es` | SEFAZ Espírito Santo | Certidão Estadual do Espírito Santo (Opcional) | Certidão | [Acessar Portal](https://sefaz.es.gov.br/emissao-de-certidoes) |
 
 ---
 

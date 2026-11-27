@@ -33,6 +33,11 @@ SPEC_URLS = [
     "https://portalcertidoes.tjba.jus.br/#/primeirograu",
 ]
 
+OPTIONAL_URLS = [
+    "https://tributacao.vilavelha.es.gov.br/tbw/loginWeb.jsp?execobj=ServicosWebSite&tab=tabCertNegCont",
+    "https://sefaz.es.gov.br/emissao-de-certidoes",
+]
+
 
 # ------------------------------------------------------------ CNPJ
 def test_cnpj_valid_and_invalid():
@@ -56,7 +61,19 @@ def test_cnpj_messages_and_format():
 # ------------------------------------------------------------ configuração
 def test_nine_services_with_exact_urls():
     services = load_services(ROOT / "config" / "certidoes.json")
-    assert [s.url for s in services] == SPEC_URLS
+    assert [s.url for s in services if not s.opcional] == SPEC_URLS
+    assert [s.url for s in services if s.opcional] == OPTIONAL_URLS
+
+
+def test_optional_services_configuration():
+    services = load_services(ROOT / "config" / "certidoes.json")
+    opts = {s.id: s for s in services if s.opcional}
+    assert "cnd_vila_velha" in opts
+    assert "sefaz_es" in opts
+    assert "Vila Velha" in opts["cnd_vila_velha"].nome
+    assert "Espírito Santo" in opts["sefaz_es"].nome
+    assert opts["cnd_vila_velha"].opcional is True
+    assert opts["sefaz_es"].opcional is True
 
 
 def test_settings_paths():
@@ -174,14 +191,14 @@ def test_failure_does_not_stop_others(tmp_path):
     orch.wait(20)
     fin = finished(events)
     c = fin.counters
-    assert c["total"] == 9 and c["erros"] == 3 and c["pendentes"] == 1
-    assert c["emitidas"] + c["consultas"] == 5  # os demais continuaram
+    assert c["total"] == len(services) and c["erros"] == 3 and c["pendentes"] == 1
+    assert c["emitidas"] + c["consultas"] == len(services) - 4  # os demais continuaram
     status = {e.service_id: e.status for e in events if isinstance(e, StatusEvent)
               and e.status != Status.EM_ANDAMENTO}
     assert status["caixa_fgts"] == Status.ERRO  # sem arquivo => não conta como emitida
     assert status["sefaz_ba"] == Status.PENDENTE_ACAO_MANUAL
     run = h.list_runs()[0]
-    assert len(h.get_items(run["id"])) == 9 and run["situacao"] == "finalizada"
+    assert len(h.get_items(run["id"])) == len(services) and run["situacao"] == "finalizada"
     assert (Path(run["pasta"]) / "resumo_execucao.txt").exists()
     assert not orch.is_running
 
@@ -276,7 +293,7 @@ def test_simulated_full_run_labels_everything(tmp_path):
     orch.wait(30)
     fin = finished(events)
     c = fin.counters
-    assert sum(c[k] for k in ("emitidas", "consultas", "nao_emitidas", "erros", "canceladas", "pendentes")) == 9
+    assert sum(c[k] for k in ("emitidas", "consultas", "nao_emitidas", "erros", "canceladas", "pendentes")) == len(services)
     assert c["erros"] >= 1 and c["nao_emitidas"] >= 1 and c["pendentes"] >= 1
     assert fin.summary.startswith("[SIMULAÇÃO]")
     files = list((tmp_path / "docs").rglob("*SIMULADO*.txt")) + list((tmp_path / "docs").rglob("*simulada*.txt"))

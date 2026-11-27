@@ -46,6 +46,7 @@ class ServiceConfig:
     modo: IntegrationMode
     escopo: str = ""
     observacoes: str = ""
+    opcional: bool = False
 
     @classmethod
     def from_dict(cls, data: dict) -> "ServiceConfig":
@@ -58,7 +59,8 @@ class ServiceConfig:
             raise ValueError(f"Serviço '{data.get('id')}': modo inválido ({data.get('modo')!r}).") from None
         return cls(id=data["id"], nome=data["nome"], nome_curto=data.get("nome_curto", data["nome"]),
                    orgao=data.get("orgao", ""), tipo=tipo, url=data["url"], modo=modo,
-                   escopo=data.get("escopo", ""), observacoes=data.get("observacoes", ""))
+                   escopo=data.get("escopo", ""), observacoes=data.get("observacoes", ""),
+                   opcional=bool(data.get("opcional", False)))
 
 
 @dataclass
