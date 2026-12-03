@@ -35,6 +35,12 @@ class CaixaFGTSIntegration(BaseIntegration):
                     campo.wait_for(state="visible", timeout=20000)
                 except Exception as exc:
                     estado = describe_browser_state(browser, context, page)
+                    if page.is_closed() or not context.pages:
+                        raise IntegrationError(
+                            "O portal da Caixa encerrou a aba durante a abertura da consulta do FGTS. "
+                            "Não há página ativa para continuar; a automação não repetirá a tentativa "
+                            f"automaticamente. Estado do navegador: {estado}"
+                        ) from exc
                     raise TransientError(
                         f"Não foi possível abrir a consulta do FGTS: {exc}. Estado do navegador: {estado}"
                     ) from exc
