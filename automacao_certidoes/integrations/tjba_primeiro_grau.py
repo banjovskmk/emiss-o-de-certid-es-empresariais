@@ -11,8 +11,9 @@ from core.errors import IntegrationError, ManualActionRequired, TransientError
 from core.models import ServiceResult, Status
 from core.validators import clean_cnpj
 from integrations.base import BaseIntegration, RunContext
-from integrations.browser_utils import (check_for_captcha, create_browser_context, describe_browser_state,
-                                         pause_for_captcha, save_page_as_pdf, save_page_debug)
+from integrations.browser_utils import (check_for_captcha, close_browser_safely, create_browser_context,
+                                         describe_browser_state, pause_for_captcha, save_page_as_pdf,
+                                         save_page_debug)
 
 
 def _pagina_ativa(context, preferida=None):
@@ -336,5 +337,4 @@ class TJBAPrimeiroGrauIntegration(BaseIntegration):
                 )
 
             finally:
-                context.close()
-                browser.close()
+                close_browser_safely(browser, context, ctx, "TJBA 1º Grau")
