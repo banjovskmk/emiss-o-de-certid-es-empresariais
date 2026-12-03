@@ -60,11 +60,30 @@ class SefazBaIntegration(BaseIntegration):
                 # strict mode violation quando combinado com or_().
                 modal = page.locator("#ASModal_Erro:visible").first
                 if modal.count() and modal.is_visible():
-                    mensagem_modal = page.locator("#ASModal_Erro_lblMensagem").first
-                    if mensagem_modal.count() and mensagem_modal.is_visible():
-                        modal_text = mensagem_modal.inner_text().strip()
-                    else:
-                        modal_text = modal.inner_text().strip()
+                    partes_modal = []
+                    for seletor in (
+                        "#ASModal_Erro_lblMensagem",
+                        "#ASModal_Erro .modal-body",
+                        "#ASModal_Erro_ASLoadPageModal",
+                        "#ASModal_Erro",
+                    ):
+                        candidatos = page.locator(seletor)
+                        for indice in range(min(candidatos.count(), 3)):
+                            item = candidatos.nth(indice)
+                            try:
+                                if item.is_visible():
+                                    trecho = item.inner_text(timeout=1500).strip()
+                                    if trecho and trecho not in partes_modal:
+                                        partes_modal.append(trecho)
+                            except Exception:
+                                continue
+                    modal_text = " | ".join(partes_modal) or "Erro sem mensagem detalhada"
+                    if modal_text.strip().lower() in ("erro", "erro | fechar", "erro fechar"):
+                        raise IntegrationError(
+                            "A SEFAZ-BA exibiu um modal genérico de erro sem detalhar o motivo. "
+                            "A emissão não foi confirmada. "
+                            f"Texto visível no modal: {modal_text}"
+                        )
                     if "pendência" in modal_text.lower() or "débito" in modal_text.lower():
                         return self.result(
                             Status.CONCLUIDO,
