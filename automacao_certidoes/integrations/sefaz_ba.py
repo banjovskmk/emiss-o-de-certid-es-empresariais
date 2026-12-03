@@ -78,7 +78,8 @@ class SefazBaIntegration(BaseIntegration):
                             except Exception:
                                 continue
                     modal_text = " | ".join(partes_modal) or "Erro sem mensagem detalhada"
-                    if modal_text.strip().lower() in ("erro", "erro | fechar", "erro fechar"):
+                    texto_modal_normalizado = modal_text.lower().replace("|", " ").replace("fechar", " ").strip()
+                    if texto_modal_normalizado == "erro":
                         raise IntegrationError(
                             "A SEFAZ-BA exibiu um modal genérico de erro sem detalhar o motivo. "
                             "A emissão não foi confirmada. "
