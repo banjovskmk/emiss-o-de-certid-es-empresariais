@@ -9,7 +9,7 @@ from core.errors import IntegrationError, TransientError
 from core.models import ServiceResult, Status
 from core.validators import clean_cnpj, format_cnpj
 from integrations.base import BaseIntegration, RunContext
-from integrations.browser_utils import create_browser_context, pause_for_captcha, save_page_as_pdf
+from integrations.browser_utils import create_browser_context, pause_for_captcha, save_page_as_pdf, save_page_debug
 
 
 class SefazBaIntegration(BaseIntegration):
@@ -80,10 +80,13 @@ class SefazBaIntegration(BaseIntegration):
                     modal_text = " | ".join(partes_modal) or "Erro sem mensagem detalhada"
                     texto_modal_normalizado = modal_text.lower().replace("|", " ").replace("fechar", " ").strip()
                     if texto_modal_normalizado == "erro":
+                        debug_path = save_page_debug(
+                            page, ctx.run_dir / f"diagnostico_sefaz_ba_{clean_cnpj(ctx.cnpj)}"
+                        )
                         raise IntegrationError(
                             "A SEFAZ-BA exibiu um modal genérico de erro sem detalhar o motivo. "
                             "A emissão não foi confirmada. "
-                            f"Texto visível no modal: {modal_text}"
+                            f"Texto visível no modal: {modal_text}. Diagnóstico local: {debug_path}"
                         )
                     if "pendência" in modal_text.lower() or "débito" in modal_text.lower():
                         return self.result(
