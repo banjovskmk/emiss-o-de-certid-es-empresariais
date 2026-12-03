@@ -12,7 +12,7 @@ from core.models import ServiceResult, Status
 from core.validators import clean_cnpj
 from integrations.base import BaseIntegration, RunContext
 from integrations.browser_utils import (check_for_captcha, create_browser_context, describe_browser_state,
-                                         pause_for_captcha, save_page_as_pdf)
+                                         pause_for_captcha, save_page_as_pdf, save_page_debug)
 
 
 def _pagina_ativa(context, preferida=None):
@@ -198,8 +198,43 @@ class TJBAPrimeiroGrauIntegration(BaseIntegration):
                     btn_avancar2.click()
                 except Exception as exc:
                     estado = describe_browser_state(browser, context, page)
+                    acoes_visiveis = []
+                    campos_invalidos = []
+                    try:
+                        controles = page.locator("button, input[type='submit'], input[type='button']")
+                        for indice in range(min(controles.count(), 30)):
+                            controle = controles.nth(indice)
+                            if controle.is_visible():
+                                rotulo = (
+                                    controle.inner_text(timeout=500).strip()
+                                    or controle.get_attribute("value")
+                                    or controle.get_attribute("aria-label")
+                                    or controle.get_attribute("title")
+                                    or controle.get_attribute("id")
+                                    or controle.get_attribute("name")
+                                    or "controle sem rótulo"
+                                )
+                                acoes_visiveis.append(rotulo)
+                    except Exception:
+                        pass
+                    try:
+                        invalidos = page.locator("input:invalid, select:invalid, textarea:invalid")
+                        for indice in range(min(invalidos.count(), 20)):
+                            item = invalidos.nth(indice)
+                            campos_invalidos.append({
+                                "id": item.get_attribute("id"),
+                                "name": item.get_attribute("name"),
+                                "validation": item.evaluate("(el) => el.validationMessage"),
+                            })
+                    except Exception:
+                        pass
+                    debug_path = save_page_debug(
+                        page, ctx.run_dir / f"diagnostico_tjba_1grau_{clean_cnpj(ctx.cnpj)}"
+                    )
                     raise IntegrationError(
-                        f"Não foi possível avançar na etapa cadastral do TJBA: {exc}. Estado: {estado}"
+                        "O TJBA não apresentou um botão 'Avançar' visível após o preenchimento. "
+                        f"Estado: {estado}. Ações visíveis: {acoes_visiveis}. "
+                        f"Campos obrigatórios inválidos: {campos_invalidos}. Diagnóstico local: {debug_path}"
                     ) from exc
 
                 # O portal pode abrir a validação/resultado em outra aba e encerrar
