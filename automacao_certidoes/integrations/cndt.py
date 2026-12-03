@@ -6,7 +6,7 @@ from core.errors import IntegrationError, ManualActionRequired, TransientError
 from core.models import Status
 from core.validators import clean_cnpj
 from integrations.base import BaseIntegration, RunContext
-from integrations.browser_utils import check_for_captcha, create_browser_context, pause_for_captcha
+from integrations.browser_utils import check_for_captcha, close_browser_safely, create_browser_context, pause_for_captcha
 
 class CNDTIntegration(BaseIntegration):
     simulated = False
@@ -63,4 +63,4 @@ class CNDTIntegration(BaseIntegration):
                 if not ok: raise IntegrationError(f"PDF da CNDT inválido: {reason}")
                 return self.result(Status.DOCUMENTO_EMITIDO, "CNDT baixada do portal oficial do TST.", document_path=str(path), official_document=True)
             finally:
-                context.close(); browser.close()
+                close_browser_safely(browser, context, ctx, "TST / CNDT")
