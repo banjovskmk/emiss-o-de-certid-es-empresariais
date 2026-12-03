@@ -38,7 +38,7 @@ class ReceitaFederalIntegration(BaseIntegration):
                 ctx.info("Consulta", "Aguardando o resultado da consulta.")
                 segunda_via = page.get_by_title("Segunda via").first
                 try:
-                    segunda_via.wait_for(state="visible", timeout=20000)
+                    segunda_via.wait_for(state="visible", timeout=10000)
                 except PlaywrightTimeoutError:
                     pause_for_captcha(ctx, page, "Receita Federal")
                 
@@ -65,7 +65,7 @@ class ReceitaFederalIntegration(BaseIntegration):
                     pause_for_captcha(ctx, page, "Receita Federal")
                     emitir = page.get_by_role("button", name="Emitir Certidão", exact=True).first
                     try:
-                        emitir.wait_for(state="visible", timeout=15000)
+                        emitir.wait_for(state="visible", timeout=10000)
                     except PlaywrightTimeoutError:
                         texto = page.locator("body").inner_text(timeout=3000)
                         raise IntegrationError(
