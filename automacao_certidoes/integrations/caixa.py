@@ -9,7 +9,8 @@ from core.errors import IntegrationError, ManualActionRequired, TransientError
 from core.models import ServiceResult, Status
 from core.validators import clean_cnpj
 from integrations.base import BaseIntegration, RunContext
-from integrations.browser_utils import check_for_captcha, create_browser_context, pause_for_captcha, save_page_as_pdf
+from integrations.browser_utils import (check_for_captcha, create_browser_context, describe_browser_state,
+                                         pause_for_captcha, save_page_as_pdf)
 
 
 class CaixaFGTSIntegration(BaseIntegration):
@@ -33,7 +34,10 @@ class CaixaFGTSIntegration(BaseIntegration):
                     campo = page.locator('[id="mainForm:txtInscricao1"]')
                     campo.wait_for(state="visible", timeout=20000)
                 except Exception as exc:
-                    raise TransientError(f"Não foi possível abrir a consulta do FGTS: {exc}")
+                    estado = describe_browser_state(browser, context, page)
+                    raise TransientError(
+                        f"Não foi possível abrir a consulta do FGTS: {exc}. Estado do navegador: {estado}"
+                    ) from exc
 
                 # Só pausa se houver captcha real na página
                 if check_for_captcha(page):
