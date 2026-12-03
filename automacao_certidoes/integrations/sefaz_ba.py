@@ -55,9 +55,16 @@ class SefazBaIntegration(BaseIntegration):
                 body_text = page.inner_text("body")
 
                 # Verificar se apareceu modal de erro / pendência
-                modal = page.locator("#ASModal_Erro").or_(page.locator(".modal-body")).or_(page.locator("#ASModal_Erro_lblMensagem"))
-                if modal.is_visible():
-                    modal_text = modal.inner_text().strip()
+                # Consultar primeiro o contêiner do modal. O seletor genérico
+                # ".modal-body" também encontra um filho interno no portal e gera
+                # strict mode violation quando combinado com or_().
+                modal = page.locator("#ASModal_Erro:visible").first
+                if modal.count() and modal.is_visible():
+                    mensagem_modal = page.locator("#ASModal_Erro_lblMensagem").first
+                    if mensagem_modal.count() and mensagem_modal.is_visible():
+                        modal_text = mensagem_modal.inner_text().strip()
+                    else:
+                        modal_text = modal.inner_text().strip()
                     if "pendência" in modal_text.lower() or "débito" in modal_text.lower():
                         return self.result(
                             Status.CONCLUIDO,
