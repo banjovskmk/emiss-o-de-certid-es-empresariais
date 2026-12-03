@@ -4,3 +4,7 @@ __pycache__/
 .perfil-navegador/
 data/*.sqlite3
 logs/*.log
+
+# PDFs e pastas de execução gerados por CNPJ não devem entrar em novos commits.
+/documentos/*/
+!/documentos/inspecao/
