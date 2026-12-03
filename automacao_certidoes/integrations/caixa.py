@@ -25,21 +25,48 @@ class CaixaFGTSIntegration(BaseIntegration):
             try:
                 page = context.new_page()
                 page.set_default_timeout(25000)
+                eventos_portal = []
+
+                # Coletar sinais antes da navegação para distinguir bloqueio/erro JS
+                # de uma aba fechada pelo próprio portal.
+                context.on("page", lambda nova: eventos_portal.append(f"nova página: {nova.url}"))
+                page.on("close", lambda: eventos_portal.append("evento: página principal fechada"))
+                page.on("pageerror", lambda erro: eventos_portal.append(f"erro JavaScript: {erro}"))
+                page.on("console", lambda msg: eventos_portal.append(
+                    f"console {msg.type}: {msg.text[:300]}" if msg.type == "error" else None
+                ))
+                page.on("requestfailed", lambda req: eventos_portal.append(
+                    f"requisição falhou: {req.url[:240]} ({req.failure})"
+                ))
+                page.on("framenavigated", lambda frame: eventos_portal.append(
+                    f"navegação: {frame.url[:300]}" if frame == page.main_frame else None
+                ))
 
                 try:
-                    page.goto(
+                    resposta = page.goto(
                         "https://consulta-crf.caixa.gov.br/consultacrf/pages/consultaEmpregador.jsf",
                         wait_until="domcontentloaded",
                     )
+                    if resposta is not None:
+                        eventos_portal.append(
+                            f"resposta inicial: HTTP {resposta.status} em {resposta.url[:300]}"
+                        )
                     campo = page.locator('[id="mainForm:txtInscricao1"]')
                     campo.wait_for(state="visible", timeout=20000)
                 except Exception as exc:
                     estado = describe_browser_state(browser, context, page)
+                    diagnostico = [
+                        f"Erro: {exc}",
+                        f"Estado: {estado}",
+                        *[item for item in eventos_portal if item],
+                    ]
+                    diagnostico_path = ctx.run_dir / f"diagnostico_fgts_{clean_cnpj(ctx.cnpj)}.txt"
+                    diagnostico_path.write_text("\n".join(diagnostico), encoding="utf-8")
                     if page.is_closed() or not context.pages:
                         raise IntegrationError(
                             "O portal da Caixa encerrou a aba durante a abertura da consulta do FGTS. "
                             "Não há página ativa para continuar; a automação não repetirá a tentativa "
-                            f"automaticamente. Estado do navegador: {estado}"
+                            f"automaticamente. Diagnóstico local: {diagnostico_path}"
                         ) from exc
                     raise TransientError(
                         f"Não foi possível abrir a consulta do FGTS: {exc}. Estado do navegador: {estado}"
