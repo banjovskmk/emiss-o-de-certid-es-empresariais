@@ -17,10 +17,10 @@ from integrations.sefaz_ba import SefazBaIntegration
 from integrations.tcu import TCUIntegration
 from integrations.tjba_fornecedores import TJBAFornecedoresIntegration
 from integrations.tjba_primeiro_grau import TJBAPrimeiroGrauIntegration
-from integrations.vila_velha import VilaVelhaIntegration
-from integrations.sefaz_es import SefazEsIntegration
 
-# id do serviço -> classe da integração REAL
+# id do serviço -> classe da integração REAL.
+# Serviços sem módulo Python correspondente permanecem como pendentes,
+# sem impedir que as demais integrações sejam carregadas.
 IMPLEMENTED: Dict[str, Type[BaseIntegration]] = {
     "receita_federal": ReceitaFederalIntegration,
     "cgu": CGUIntegration,
@@ -31,8 +31,6 @@ IMPLEMENTED: Dict[str, Type[BaseIntegration]] = {
     "caixa_fgts": CaixaFGTSIntegration,
     "tcu_inidoneos": TCUIntegration,
     "tjba_primeiro_grau": TJBAPrimeiroGrauIntegration,
-    "cnd_vila_velha": VilaVelhaIntegration,
-    "sefaz_es": SefazEsIntegration,
 }
 
 
