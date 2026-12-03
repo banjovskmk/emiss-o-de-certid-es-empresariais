@@ -55,10 +55,20 @@ def test_cnpj_field_formats_and_validates(tmp_path):
     app = make_app(tmp_path)
     try:
         type_cnpj(app, VALID)
-        assert app.cnpj_entry.get() == "11.222.333/0001-81"
+        # Durante a digitação o campo não é reescrito nem tem o cursor deslocado.
+        assert app.cnpj_entry.get() == VALID
         assert "válido" in app.cnpj_msg.cget("text")
+
+        # A máscara é aplicada somente quando o campo perde o foco.
+        app._on_cnpj_focus_out()
+        assert app.cnpj_entry.get() == "11.222.333/0001-81"
+
         type_cnpj(app, "11222333000182")
+        assert app.cnpj_entry.get() == "11222333000182"
         assert "verificadores" in app.cnpj_msg.cget("text")
+        app._on_cnpj_focus_out()
+        assert app.cnpj_entry.get() == "11.222.333/0001-82"
+
         app._clear_cnpj()
         assert app.cnpj_entry.get() == ""
     finally:
