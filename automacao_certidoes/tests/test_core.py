@@ -76,6 +76,20 @@ def test_optional_services_configuration():
     assert opts["sefaz_es"].opcional is True
 
 
+def test_optional_integrations_without_modules_are_pending():
+    from core.models import IntegrationMode
+    from integrations.base import PendingIntegration
+
+    settings = load_settings(ROOT / "config" / "settings.json", ROOT)
+    services = {s.id: s for s in load_services(ROOT / "config" / "certidoes.json")}
+    factory = make_factory(settings)
+
+    for service_id in ("cnd_vila_velha", "sefaz_es"):
+        service = services[service_id]
+        assert service.modo == IntegrationMode.PENDENTE
+        assert isinstance(factory(service), PendingIntegration)
+
+
 def test_settings_paths():
     st = load_settings(ROOT / "config" / "settings.json", ROOT)
     assert st.docs_dir == ROOT / "documentos"
