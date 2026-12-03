@@ -56,18 +56,17 @@ class CGUIntegration(BaseIntegration):
 
                 # 2. Selecionar obrigatoriamente a opção "Ente Privado"
                 ctx.info("Opção", "Selecionando a opção 'Ente Privado' no formulário da CGU.")
-                radio_ente = page.locator("label:has-text('Ente Privado')").or_(
-                    page.locator("input[type='radio'][value='0']")
-                ).first
+                # O portal usa um radio customizado (BootstrapVue): o <label> fica
+                # sobre o <input> e intercepta o clique normal. Marcar o input
+                # diretamente com force evita a disputa de eventos do rótulo.
+                radio_ente = page.locator("input[type='radio'][value='0']").first
                 try:
-                    radio_ente.wait_for(state="visible", timeout=12000)
-                    radio_ente.click()
+                    radio_ente.wait_for(state="attached", timeout=12000)
+                    radio_ente.check(force=True)
+                    if not radio_ente.is_checked():
+                        raise IntegrationError("Não foi possível selecionar 'Ente Privado' na CGU.")
                 except PlaywrightTimeoutError:
-                    r_inp = page.locator("input[type='radio'][value='0']").first
-                    if r_inp.count():
-                        r_inp.check(force=True)
-                    else:
-                        raise IntegrationError("Opção 'Ente Privado' não encontrada no portal da CGU.")
+                    raise IntegrationError("Opção 'Ente Privado' não encontrada no portal da CGU.") from None
 
                 page.wait_for_timeout(1000)
 
