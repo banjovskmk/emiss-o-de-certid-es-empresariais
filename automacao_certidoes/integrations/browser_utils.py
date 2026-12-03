@@ -194,3 +194,23 @@ def save_page_debug(page: Page, target_stem: Path) -> str:
             lines.append(f"Falha ao salvar imagem: {exc}")
     info_path.write_text("\n".join(lines), encoding="utf-8")
     return str(info_path)
+
+
+
+def close_browser_safely(browser: Browser, context: BrowserContext,
+                          ctx: Optional[RunContext] = None, portal: str = "portal") -> None:
+    """Tenta fechar o contexto e sempre tenta fechar o navegador em seguida."""
+    erros = []
+    try:
+        context.close()
+    except Exception as exc:
+        erros.append(f"context.close(): {exc}")
+    try:
+        browser.close()
+    except Exception as exc:
+        erros.append(f"browser.close(): {exc}")
+    if erros and ctx is not None:
+        try:
+            ctx.warn("Encerramento", f"Falha ao encerrar completamente a janela do {portal}: {' | '.join(erros)}")
+        except Exception:
+            pass
