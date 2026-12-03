@@ -11,7 +11,8 @@ from core.errors import IntegrationError, ManualActionRequired, TransientError
 from core.models import ServiceResult, Status
 from core.validators import clean_cnpj
 from integrations.base import BaseIntegration, RunContext
-from integrations.browser_utils import check_for_captcha, create_browser_context, pause_for_captcha, save_page_as_pdf
+from integrations.browser_utils import (check_for_captcha, create_browser_context, describe_browser_state,
+                                         pause_for_captcha, save_page_as_pdf)
 
 
 def _obter_dados_empresa(cnpj: str, extra: dict) -> tuple[str, str]:
@@ -120,14 +121,35 @@ class TJBAPrimeiroGrauIntegration(BaseIntegration):
                         "em 'Concluir e continuar' para prosseguir com a emissão."
                     )
 
-                # Checagem de captcha
+                # Checagem de captcha após a ação manual.
                 pause_for_captcha(ctx, page, "TJBA — 1º Grau")
+                ctx.check_cancel()
 
-                # Clicar em Avançar na etapa 2
+                # A janela do portal precisa continuar aberta após a confirmação
+                # manual. Se foi fechada, emitir um erro claro em vez de tentar clicar
+                # em um locator ligado a uma página encerrada.
+                if page.is_closed():
+                    estado = describe_browser_state(browser, context, page)
+                    raise IntegrationError(
+                        "A página do TJBA foi fechada durante a confirmação manual. "
+                        "Mantenha a janela do portal aberta e clique em 'Concluir e continuar' "
+                        f"somente depois de preencher os dados. Estado: {estado}"
+                    )
+
+                # Clicar em Avançar na etapa 2. Alguns formulários usam input sem
+                # type=submit, por isso o seletor também contempla input[value].
                 btn_avancar2 = page.locator(
-                    "input[type='submit'][value*='Avançar'], button:has-text('Avançar')"
+                    "input[type='submit'][value*='Avançar'], input[value*='Avançar'], "
+                    "button:has-text('Avançar')"
                 ).first
-                btn_avancar2.click()
+                try:
+                    btn_avancar2.wait_for(state="visible", timeout=12000)
+                    btn_avancar2.click()
+                except Exception as exc:
+                    estado = describe_browser_state(browser, context, page)
+                    raise IntegrationError(
+                        f"Não foi possível avançar na etapa cadastral do TJBA: {exc}. Estado: {estado}"
+                    ) from exc
 
                 page.wait_for_timeout(3000)
                 pause_for_captcha(ctx, page, "TJBA — 1º Grau")
