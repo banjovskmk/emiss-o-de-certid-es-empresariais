@@ -139,3 +139,23 @@ def save_page_as_pdf(page: Page, target_path: Path) -> Path:
     pdf_bytes = page.pdf(format="A4", print_background=True)
     target_path.write_bytes(pdf_bytes)
     return target_path
+
+
+def describe_browser_state(browser: Browser, context: BrowserContext, page: Page) -> str:
+    """Retorna estado objetivo de navegador/contexto/página para diagnóstico."""
+    try:
+        connected = browser.is_connected()
+    except Exception:
+        connected = "indisponível"
+    try:
+        page_closed = page.is_closed()
+    except Exception:
+        page_closed = "indisponível"
+    try:
+        open_pages = len(context.pages)
+    except Exception:
+        open_pages = "indisponível"
+    return (
+        f"Chromium conectado={connected}; página fechada={page_closed}; "
+        f"abas abertas no contexto={open_pages}"
+    )
