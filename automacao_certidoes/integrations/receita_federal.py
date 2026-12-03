@@ -35,24 +35,61 @@ class ReceitaFederalIntegration(BaseIntegration):
                     raise IntegrationError("Botão 'Consultar Certidão' não encontrado.")
                 btn.first.click()
                 ctx.info("Consulta", "Aguardando o resultado da consulta.")
+                segunda_via = page.get_by_title("Segunda via").first
                 try:
-                    page.get_by_title("Segunda via").first.wait_for(state="visible", timeout=20000)
+                    segunda_via.wait_for(state="visible", timeout=20000)
                 except PlaywrightTimeoutError:
-                    if pause_for_captcha(ctx, page, "Receita Federal"):
-                        try:
-                            page.get_by_title("Segunda via").first.wait_for(state="visible", timeout=20000)
-                        except PlaywrightTimeoutError:
-                            raise IntegrationError("A verificação manual foi concluída, mas o portal não apresentou a opção 'Segunda via'.")
-                    else:
-                        raise IntegrationError("A consulta não apresentou a opção 'Segunda via'; nenhum PDF foi declarado como emitido.")
+                    pause_for_captcha(ctx, page, "Receita Federal")
+                
                 ctx.check_cancel()
                 path = unique_path(ctx.run_dir, f"certidao_receita_federal_{clean_cnpj(ctx.cnpj)}.pdf")
-                try:
-                    with page.expect_download(timeout=20000) as info:
-                        page.get_by_title("Segunda via").first.click()
-                    info.value.save_as(str(path))
-                except PlaywrightTimeoutError:
-                    raise IntegrationError("A opção 'Segunda via' não iniciou download. Verifique o comportamento atual do portal.")
+
+                # Se não houver certidão anterior para baixar, o portal atual também
+                # oferece o caminho separado "Emitir Certidão". Voltar ao formulário
+                # e tentar esse fluxo evita tratar ausência de 2ª via como erro final.
+                if not segunda_via.count() or not segunda_via.is_visible():
+                    ctx.warn(
+                        "Consulta",
+                        "A consulta de certidões anteriores não apresentou 'Segunda via'; tentando emissão atualizada."
+                    )
+                    try:
+                        page.go_back(wait_until="domcontentloaded", timeout=12000)
+                    except Exception:
+                        page.goto(self.config.url, wait_until="domcontentloaded")
+                    campo = page.get_by_role("textbox", name="CNPJ").first
+                    campo.wait_for(state="visible", timeout=15000)
+                    campo.fill(format_cnpj(ctx.cnpj))
+                    if clean_cnpj(campo.input_value()) != clean_cnpj(ctx.cnpj):
+                        raise IntegrationError("O CNPJ foi alterado ao retornar ao formulário da Receita Federal.")
+                    pause_for_captcha(ctx, page, "Receita Federal")
+                    emitir = page.get_by_role("button", name="Emitir Certidão", exact=True).first
+                    try:
+                        emitir.wait_for(state="visible", timeout=15000)
+                    except PlaywrightTimeoutError:
+                        texto = page.locator("body").inner_text(timeout=3000)
+                        raise IntegrationError(
+                            "A Receita Federal não apresentou 'Segunda via' nem o botão 'Emitir Certidão'. "
+                            f"Trecho da página: {texto[:350]}"
+                        ) from None
+                    try:
+                        with page.expect_download(timeout=25000) as info:
+                            emitir.click()
+                        info.value.save_as(str(path))
+                    except PlaywrightTimeoutError:
+                        texto = page.locator("body").inner_text(timeout=3000)
+                        raise IntegrationError(
+                            "A opção 'Emitir Certidão' foi acionada, mas não iniciou download automático. "
+                            f"Trecho da página: {texto[:350]}"
+                        ) from None
+                else:
+                    try:
+                        with page.expect_download(timeout=20000) as info:
+                            segunda_via.click()
+                        info.value.save_as(str(path))
+                    except PlaywrightTimeoutError:
+                        raise IntegrationError(
+                            "A opção 'Segunda via' foi encontrada, mas não iniciou download."
+                        ) from None
                 ok, reason = validate_file(str(path))
                 if not ok: raise IntegrationError(f"PDF da Receita Federal inválido: {reason}")
                 return self.result(Status.DOCUMENTO_EMITIDO, "Certidão da Receita Federal baixada do portal oficial.", document_path=str(path), official_document=True)
