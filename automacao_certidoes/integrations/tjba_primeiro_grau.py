@@ -23,6 +23,22 @@ def _pagina_ativa(context, preferida=None):
     return paginas[-1] if paginas else None
 
 
+
+def _pagina_com_impressao(context, preferida=None):
+    """Prefere a aba mais recente que já exponha um controle de impressão."""
+    paginas = [p for p in context.pages if not p.is_closed()]
+    seletor = "input[value*='Imprimir'], button:has-text('Imprimir'), a:has-text('Imprimir')"
+    for candidata in reversed(paginas):
+        try:
+            botao = candidata.locator(seletor).first
+            if botao.count() and botao.is_visible():
+                return candidata
+        except Exception:
+            continue
+    if preferida is not None and not preferida.is_closed():
+        return preferida
+    return paginas[-1] if paginas else None
+
 def _qr_visivel(page) -> bool:
     """Detecta indicação textual ou elemento comum de QR Code no portal."""
     try:
@@ -212,11 +228,16 @@ class TJBAPrimeiroGrauIntegration(BaseIntegration):
                 # Quando exibido, pedir ao usuário a leitura/validação no celular.
                 if _qr_visivel(page):
                     ctx.warn("Verificação", "Validação por QR Code detectada no portal do TJBA.")
+                    paginas_antes_qr = list(context.pages)
                     ctx.request_manual_action(
                         "O TJBA apresentou uma validação por QR Code. Leia/valide o código pelo celular, "
                         "aguarde o portal confirmar a validação e só então clique em 'Concluir e continuar'."
                     )
-                    page = _pagina_ativa(context, page)
+                    novas_paginas_qr = [
+                        p for p in context.pages
+                        if p not in paginas_antes_qr and not p.is_closed()
+                    ]
+                    page = novas_paginas_qr[-1] if novas_paginas_qr else _pagina_ativa(context, page)
                     if page is None:
                         raise IntegrationError(
                             "A página do TJBA foi encerrada durante a validação por QR Code."
@@ -240,7 +261,7 @@ class TJBAPrimeiroGrauIntegration(BaseIntegration):
                 try:
                     btn_imprimir.wait_for(state="visible", timeout=15000)
                 except PlaywrightTimeoutError:
-                    pagina_substituta = _pagina_ativa(context, page)
+                    pagina_substituta = _pagina_com_impressao(context, page)
                     if pagina_substituta is not None and pagina_substituta is not page:
                         page = pagina_substituta
                         page.set_default_timeout(25000)
