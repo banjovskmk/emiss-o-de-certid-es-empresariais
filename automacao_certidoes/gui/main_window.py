@@ -76,6 +76,7 @@ class MainWindow(ctk.CTk):
         self.cnpj_entry = ctk.CTkEntry(box, placeholder_text="00.000.000/0000-00", height=36, font=ctk.CTkFont(size=15))
         self.cnpj_entry.grid(row=1, column=0, sticky="ew", padx=(12, 6), pady=(0, 4))
         self.cnpj_entry.bind("<KeyRelease>", self._on_cnpj_key)
+        self.cnpj_entry.bind("<FocusOut>", self._on_cnpj_focus_out)
         self.btn_clear_cnpj = ctk.CTkButton(box, text="Limpar", width=80, height=36, fg_color="#334155",
                                             hover_color="#475569", command=self._clear_cnpj)
         self.btn_clear_cnpj.grid(row=1, column=1, padx=(0, 12), pady=(0, 4))
@@ -191,11 +192,19 @@ class MainWindow(ctk.CTk):
 
     # ----------------------------------------------------------------- CNPJ
     def _on_cnpj_key(self, _e=None) -> None:
+        # Não reescreve o conteúdo durante a digitação: isso deslocava o cursor
+        # e podia atrapalhar inserções, correções e colagem no meio do CNPJ.
+        self._refresh_cnpj_msg()
+
+    def _on_cnpj_focus_out(self, _e=None) -> None:
+        # Aplica a máscara apenas quando o usuário termina de editar o campo.
         raw = self.cnpj_entry.get()
-        formatted = format_cnpj(raw)
-        if formatted != raw:
-            self.cnpj_entry.delete(0, "end")
-            self.cnpj_entry.insert(0, formatted)
+        cleaned = clean_cnpj(raw)
+        if len(cleaned) == 14:
+            formatted = format_cnpj(cleaned)
+            if formatted != raw:
+                self.cnpj_entry.delete(0, "end")
+                self.cnpj_entry.insert(0, formatted)
         self._refresh_cnpj_msg()
 
     def _refresh_cnpj_msg(self) -> None:
