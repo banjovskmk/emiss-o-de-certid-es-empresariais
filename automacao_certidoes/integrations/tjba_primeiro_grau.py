@@ -15,6 +15,40 @@ from integrations.browser_utils import (check_for_captcha, create_browser_contex
                                          pause_for_captcha, save_page_as_pdf)
 
 
+def _pagina_ativa(context, preferida=None):
+    """Retorna a última página aberta do portal, inclusive se ele trocar de aba."""
+    paginas = [p for p in context.pages if not p.is_closed()]
+    if preferida is not None and preferida in paginas:
+        return preferida
+    return paginas[-1] if paginas else None
+
+
+def _qr_visivel(page) -> bool:
+    """Detecta indicação textual ou elemento comum de QR Code no portal."""
+    try:
+        texto = page.locator("body").inner_text(timeout=2000).casefold()
+        if any(t in texto for t in (
+            "qr code", "código qr", "codigo qr", "leia o qr", "escaneie o qr",
+            "validar qr", "validação por qr", "validacao por qr"
+        )):
+            return True
+    except Exception:
+        pass
+    for seletor in (
+        'img[alt*="qr" i]', 'img[src*="qr" i]',
+        '[id*="qrcode" i]', '[class*="qrcode" i]',
+        '[id*="qr-code" i]', '[class*="qr-code" i]',
+    ):
+        try:
+            itens = page.locator(seletor)
+            for i in range(min(itens.count(), 3)):
+                if itens.nth(i).is_visible():
+                    return True
+        except Exception:
+            continue
+    return False
+
+
 def _obter_dados_empresa(cnpj: str, extra: dict) -> tuple[str, str]:
     """Obtém Razão Social e Endereço a partir de extra ou via consulta automática pública."""
     razao = str(extra.get("razao_social", "")).strip()
@@ -142,6 +176,7 @@ class TJBAPrimeiroGrauIntegration(BaseIntegration):
                     "input[type='submit'][value*='Avançar'], input[value*='Avançar'], "
                     "button:has-text('Avançar')"
                 ).first
+                paginas_antes = list(context.pages)
                 try:
                     btn_avancar2.wait_for(state="visible", timeout=12000)
                     btn_avancar2.click()
@@ -151,8 +186,46 @@ class TJBAPrimeiroGrauIntegration(BaseIntegration):
                         f"Não foi possível avançar na etapa cadastral do TJBA: {exc}. Estado: {estado}"
                     ) from exc
 
-                page.wait_for_timeout(3000)
+                # O portal pode abrir a validação/resultado em outra aba e encerrar
+                # a anterior. Aguarda a transição e escolhe uma página ainda ativa.
+                try:
+                    page.wait_for_timeout(2500)
+                except Exception:
+                    pass
+                novas_paginas = [
+                    p for p in context.pages
+                    if p not in paginas_antes and not p.is_closed()
+                ]
+                if novas_paginas:
+                    page = novas_paginas[-1]
+                else:
+                    page = _pagina_ativa(context, page)
+                if page is None:
+                    estado = describe_browser_state(browser, context, page)
+                    raise IntegrationError(
+                        "O portal do TJBA encerrou a página após avançar e não deixou outra aba ativa. "
+                        f"Estado: {estado}"
+                    )
+                page.set_default_timeout(25000)
+
+                # QR Code não é detectado pelos seletores usuais de CAPTCHA.
+                # Quando exibido, pedir ao usuário a leitura/validação no celular.
+                if _qr_visivel(page):
+                    ctx.warn("Verificação", "Validação por QR Code detectada no portal do TJBA.")
+                    ctx.request_manual_action(
+                        "O TJBA apresentou uma validação por QR Code. Leia/valide o código pelo celular, "
+                        "aguarde o portal confirmar a validação e só então clique em 'Concluir e continuar'."
+                    )
+                    page = _pagina_ativa(context, page)
+                    if page is None:
+                        raise IntegrationError(
+                            "A página do TJBA foi encerrada durante a validação por QR Code."
+                        )
+
                 pause_for_captcha(ctx, page, "TJBA — 1º Grau")
+                page = _pagina_ativa(context, page)
+                if page is None:
+                    raise IntegrationError("O TJBA encerrou a página após a validação manual.")
                 ctx.check_cancel()
 
                 # Etapa 3: Obter Certidão
@@ -166,14 +239,26 @@ class TJBAPrimeiroGrauIntegration(BaseIntegration):
 
                 try:
                     btn_imprimir.wait_for(state="visible", timeout=15000)
-                    try:
-                        with page.expect_download(timeout=8000) as info:
-                            btn_imprimir.click()
-                        info.value.save_as(str(path))
-                        downloaded = True
-                    except Exception:
-                        pass
                 except PlaywrightTimeoutError:
+                    pagina_substituta = _pagina_ativa(context, page)
+                    if pagina_substituta is not None and pagina_substituta is not page:
+                        page = pagina_substituta
+                        page.set_default_timeout(25000)
+                        btn_imprimir = page.locator(
+                            "input[value*='Imprimir'], button:has-text('Imprimir'), a:has-text('Imprimir')"
+                        ).first
+                        btn_imprimir.wait_for(state="visible", timeout=10000)
+                    elif page.is_closed():
+                        raise IntegrationError(
+                            "O TJBA encerrou a aba depois de gerar/validar a certidão e não deixou "
+                            "outra página ativa para imprimir."
+                        ) from None
+                try:
+                    with page.expect_download(timeout=8000) as info:
+                        btn_imprimir.click()
+                    info.value.save_as(str(path))
+                    downloaded = True
+                except Exception:
                     pass
 
                 if not downloaded:
