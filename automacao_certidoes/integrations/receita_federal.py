@@ -71,16 +71,72 @@ class ReceitaFederalIntegration(BaseIntegration):
                             "A Receita Federal não apresentou 'Segunda via' nem o botão 'Emitir Certidão'. "
                             f"Trecho da página: {texto[:350]}"
                         ) from None
+                    downloaded = False
                     try:
-                        with page.expect_download(timeout=25000) as info:
+                        # O portal pode baixar diretamente ou abrir um aviso de certidão já válida.
+                        with page.expect_download(timeout=7000) as info:
                             emitir.click()
                         info.value.save_as(str(path))
+                        downloaded = True
                     except PlaywrightTimeoutError:
-                        texto = page.locator("body").inner_text(timeout=3000)
-                        raise IntegrationError(
-                            "A opção 'Emitir Certidão' foi acionada, mas não iniciou download automático. "
-                            f"Trecho da página: {texto[:350]}"
-                        ) from None
+                        pass
+
+                    if not downloaded:
+                        aviso_valida = page.get_by_text("Certidão Válida Encontrada", exact=True).first
+                        if aviso_valida.count() and aviso_valida.is_visible():
+                            ctx.info(
+                                "Certidão existente",
+                                "A Receita Federal informou que já existe uma certidão válida; consultando a via disponível."
+                            )
+                            consultar_acoes = page.locator(
+                                "button:has-text('Consultar Certidão'), a:has-text('Consultar Certidão')"
+                            )
+                            acao_consultar = None
+                            for indice in range(consultar_acoes.count()):
+                                candidata = consultar_acoes.nth(indice)
+                                try:
+                                    if candidata.is_visible():
+                                        acao_consultar = candidata
+                                except Exception:
+                                    continue
+                            if acao_consultar is None:
+                                raise IntegrationError(
+                                    "A Receita Federal informou que existe certidão válida, mas o botão "
+                                    "'Consultar Certidão' do aviso não foi localizado."
+                                )
+                            acao_consultar.click()
+                            segunda_via = page.get_by_title("Segunda via").first
+                            try:
+                                segunda_via.wait_for(state="visible", timeout=15000)
+                            except PlaywrightTimeoutError:
+                                texto = page.locator("body").inner_text(timeout=3000)
+                                debug_path = save_page_debug(
+                                    page, ctx.run_dir / f"diagnostico_receita_{clean_cnpj(ctx.cnpj)}"
+                                )
+                                raise IntegrationError(
+                                    "A certidão válida foi localizada no aviso, mas a consulta não mostrou "
+                                    "a ação 'Segunda via'. "
+                                    f"Trecho da página: {texto[:500]}. Diagnóstico local: {debug_path}"
+                                ) from None
+                            try:
+                                with page.expect_download(timeout=15000) as info:
+                                    segunda_via.click()
+                                info.value.save_as(str(path))
+                                downloaded = True
+                            except PlaywrightTimeoutError:
+                                raise IntegrationError(
+                                    "A Receita Federal mostrou 'Segunda via', mas não iniciou o download."
+                                ) from None
+                        else:
+                            texto = page.locator("body").inner_text(timeout=3000)
+                            debug_path = save_page_debug(
+                                page, ctx.run_dir / f"diagnostico_receita_{clean_cnpj(ctx.cnpj)}"
+                            )
+                            raise IntegrationError(
+                                "A opção 'Emitir Certidão' não iniciou download e o portal não apresentou "
+                                "o aviso 'Certidão Válida Encontrada'. "
+                                f"Trecho da página: {texto[:500]}. Diagnóstico local: {debug_path}"
+                            ) from None
                 else:
                     try:
                         with page.expect_download(timeout=20000) as info:
