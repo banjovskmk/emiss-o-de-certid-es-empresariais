@@ -159,3 +159,38 @@ def describe_browser_state(browser: Browser, context: BrowserContext, page: Page
         f"Chromium conectado={connected}; página fechada={page_closed}; "
         f"abas abertas no contexto={open_pages}"
     )
+
+
+
+def save_page_debug(page: Page, target_stem: Path) -> str:
+    """Salva HTML e captura de tela local para depurar erro de portal.
+
+    Os arquivos podem conter CNPJ, razão social ou outros dados do formulário.
+    Devem permanecer na pasta local de execução e não devem ser publicados.
+    """
+    target_stem = Path(target_stem)
+    target_stem.parent.mkdir(parents=True, exist_ok=True)
+    info_path = target_stem.with_suffix(".txt")
+    lines = []
+    if page.is_closed():
+        lines.append("A página já estava fechada; não foi possível capturar HTML ou imagem.")
+    else:
+        try:
+            lines.append(f"URL: {page.url}")
+            lines.append(f"Título: {page.title()}")
+        except Exception as exc:
+            lines.append(f"Metadados indisponíveis: {exc}")
+        try:
+            html_path = target_stem.with_suffix(".html")
+            html_path.write_text(page.content(), encoding="utf-8")
+            lines.append(f"HTML: {html_path.name}")
+        except Exception as exc:
+            lines.append(f"Falha ao salvar HTML: {exc}")
+        try:
+            image_path = target_stem.with_suffix(".png")
+            page.screenshot(path=str(image_path), full_page=True)
+            lines.append(f"Imagem: {image_path.name}")
+        except Exception as exc:
+            lines.append(f"Falha ao salvar imagem: {exc}")
+    info_path.write_text("\n".join(lines), encoding="utf-8")
+    return str(info_path)
