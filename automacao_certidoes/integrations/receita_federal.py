@@ -6,7 +6,8 @@ from core.errors import IntegrationError, ManualActionRequired, TransientError
 from core.models import Status
 from core.validators import clean_cnpj, format_cnpj
 from integrations.base import BaseIntegration, RunContext
-from integrations.browser_utils import check_for_captcha, create_browser_context, pause_for_captcha
+from integrations.browser_utils import (check_for_captcha, create_browser_context, pause_for_captcha,
+                                         save_page_debug)
 
 class ReceitaFederalIntegration(BaseIntegration):
     simulated = False
